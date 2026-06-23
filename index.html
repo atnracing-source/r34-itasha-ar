@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { background: #000; }
+      #start-screen {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
+        background: #111; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; z-index: 9999;
+        color: #fff; font-family: sans-serif; text-align: center; padding: 2rem;
+      }
+      h1 { font-size: 26px; margin-bottom: 12px; }
+      .sub { font-size: 15px; color: #aaa; margin-bottom: 32px; line-height: 1.6; }
+      #start-btn {
+        background: #fff; color: #000; border: none; padding: 18px 48px;
+        font-size: 20px; border-radius: 50px; cursor: pointer; font-weight: 700;
+        margin-bottom: 20px;
+      }
+      #log {
+        font-size: 12px; color: #0f0; font-family: monospace;
+        line-height: 1.8; max-width: 320px; text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="start-screen">
+      <h1>R34 Itasha AR</h1>
+      <p class="sub">Point camera at your R34 Itasha card</p>
+      <button id="start-btn" onclick="startAR()">Tap to Start</button>
+      <div id="log"></div>
+    </div>
+
+    <script>
+      function log(msg, color) {
+        const el = document.getElementById('log');
+        const line = document.createElement('div');
+        line.style.color = color || '#0f0';
+        line.textContent = msg;
+        el.appendChild(line);
+      }
+
+      function loadScript(url) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = url;
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Failed: ' + url));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function startAR() {
+        document.getElementById('start-btn').style.display = 'none';
+        try {
+          log('Loading A-Frame...');
+          await loadScript('https://unpkg.com/aframe@1.4.2/dist/aframe.min.js');
+          log('✓ A-Frame ready');
+          log('Loading MindAR...');
+          await loadScript('https://unpkg.com/mind-ar@1.2.2/dist/mindar-image.prod.js');
+          log('✓ MindAR core ready');
+          await loadScript('https://unpkg.com/mind-ar@1.2.2/dist/mindar-image-aframe.prod.js');
+          log('✓ MindAR A-Frame ready');
+          log('Starting AR scene...');
+          document.getElementById('start-screen').style.display = 'none';
+          launchScene();
+        } catch(e) {
+          log('❌ ' + e.message, '#f66');
+          document.getElementById('start-btn').style.display = 'block';
+          document.getElementById('start-btn').textContent = 'Retry';
+        }
+      }
+
+      function launchScene() {
+        const scene = document.createElement('a-scene');
+        scene.setAttribute('mindar-image', 'imageTargetSrc: ./targets.mind; uiScanning: yes;');
+        scene.setAttribute('color-space', 'sRGB');
+        scene.setAttribute('renderer', 'colorManagement: true; physicallyCorrectLights: true; toneMapping: ACESFilmic; exposure: 1.2');
+        scene.setAttribute('vr-mode-ui', 'enabled: false');
+        scene.setAttribute('device-orientation-permission-ui', 'enabled: false');
+
+        const assets = document.createElement('a-assets');
+        const asset = document.createElement('a-asset-item');
+        asset.id = 'r34Model';
+        asset.setAttribute('src', './R34 Itasha.glb');
+        assets.appendChild(asset);
+        scene.appendChild(assets);
+
+        const cam = document.createElement('a-camera');
+        cam.setAttribute('position', '0 0 0');
+        cam.setAttribute('look-controls', 'enabled: false');
+        scene.appendChild(cam);
+
+        // Improved lighting for the car model
+        const ambient = document.createElement('a-light');
+        ambient.setAttribute('type', 'ambient');
+        ambient.setAttribute('color', '#ffffff');
+        ambient.setAttribute('intensity', '1.15');
+        scene.appendChild(ambient);
+
+        const keyLight = document.createElement('a-light');
+        keyLight.setAttribute('type', 'directional');
+        keyLight.setAttribute('color', '#ffffff');
+        keyLight.setAttribute('intensity', '1.7');
+        keyLight.setAttribute('position', '1.5 2 2');
+        scene.appendChild(keyLight);
+
+        const fillLight = document.createElement('a-light');
+        fillLight.setAttribute('type', 'directional');
+        fillLight.setAttribute('color', '#d8e8ff');
+        fillLight.setAttribute('intensity', '0.7');
+        fillLight.setAttribute('position', '-1.5 1.5 1');
+        scene.appendChild(fillLight);
+
+        const target = document.createElement('a-entity');
+        target.setAttribute('mindar-image-target', 'targetIndex: 0');
+
+        // Step 1: correction wrapper — fixes the model to sit flat, wheels down
+        const corrector = document.createElement('a-entity');
+        corrector.setAttribute('rotation', '90 0 0'); // lay flat, wheels on ground plane
+
+        const model = document.createElement('a-gltf-model');
+        model.setAttribute('src', '#r34Model');
+        model.setAttribute('rotation', '0 0 0');
+        corrector.appendChild(model);
+
+        // Step 2: spinner — WRAPS corrector and spins horizontally above the card
+        const spinner = document.createElement('a-entity');
+        spinner.setAttribute('position', '0 0 0.15');
+        spinner.setAttribute('scale', '1.2 1.2 1.2');
+        spinner.setAttribute('animation', 'property: rotation; from: 0 0 0; to: 0 0 360; loop: true; dur: 12000; easing: linear');
+        spinner.appendChild(corrector);
+
+        target.appendChild(spinner);
+        scene.appendChild(target);
+
+        document.body.appendChild(scene);
+      }
+    </script>
+  </body>
+</html>
